@@ -407,8 +407,7 @@ impl ServerHandler for MyServer {
                 Resource::new("file:///config.json", "config"),
                 Resource::new("memo://insights", "insights"),
             ],
-            next_cursor: None,
-            meta: None,
+            ..Default::default()
         })
     }
 
@@ -416,14 +415,14 @@ impl ServerHandler for MyServer {
         &self,
         request: ReadResourceRequestParams,
         _context: RequestContext<RoleServer>,
-    ) -> Result<ReadResourceResult, McpError> {
+    ) -> Result<ReadResourceResponse, McpError> {
         match request.uri.as_str() {
             "file:///config.json" => Ok(ReadResourceResult::new(vec![
                 ResourceContents::text(r#"{"key": "value"}"#, &request.uri),
-            ])),
+            ]).into()),
             "memo://insights" => Ok(ReadResourceResult::new(vec![
                 ResourceContents::text("Analysis results...", &request.uri),
-            ])),
+            ]).into()),
             // Binary resource — base64-encode the bytes and return a blob.
             "file:///logo.png" => {
                 use base64::{Engine, prelude::BASE64_STANDARD};
@@ -432,7 +431,7 @@ impl ServerHandler for MyServer {
                 Ok(ReadResourceResult::new(vec![
                     ResourceContents::blob(blob, &request.uri)
                         .with_mime_type("image/png"),
-                ]))
+                ]).into())
             }
             // Template-expanded URI — the client fills in `{user_id}` from the
             // `users://{user_id}/profile` template declared in
@@ -444,7 +443,7 @@ impl ServerHandler for MyServer {
                 Ok(ReadResourceResult::new(vec![ResourceContents::text(
                     format!(r#"{{"id": "{user_id}", "name": "User {user_id}"}}"#),
                     uri,
-                )]))
+                )]).into())
             }
             _ => Err(McpError::resource_not_found(
                 "resource_not_found",
@@ -464,8 +463,7 @@ impl ServerHandler for MyServer {
             resource_templates: vec![
                 ResourceTemplate::new("users://{user_id}/profile", "user-profile"),
             ],
-            next_cursor: None,
-            meta: None,
+            ..Default::default()
         })
     }
 }
@@ -646,14 +644,12 @@ use rmcp::model::GetPromptRequestParams;
 let prompts = client.list_all_prompts().await?;
 
 // Get a prompt with arguments
-let result = client.get_prompt(GetPromptRequestParams {
-    meta: None,
-    name: "code_review".into(),
-    arguments: Some(rmcp::object!({
+let result = client.get_prompt(
+    GetPromptRequestParams::new("code_review").with_arguments(rmcp::object!({
         "language": "Rust",
         "focus_areas": ["performance", "safety"]
     })),
-}).await?;
+).await?;
 ```
 
 ### Notifications
@@ -1011,7 +1007,7 @@ impl ClientHandler for MyClient {
         params: LoggingMessageNotificationParam,
         _context: NotificationContext<RoleClient>,
     ) {
-        println!("[{}] {}: {}", params.level,
+        println!("[{:?}] {}: {}", params.level,
             params.logger.unwrap_or_default(), params.data);
     }
 }
